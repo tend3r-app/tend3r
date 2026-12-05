@@ -1,0 +1,67 @@
+{
+    "version":  1,
+    "whatsNew":  "",
+    "apps":  [
+                 {
+                     "id":  "tend3r",
+                     "name":  "Tend3r",
+                     "url":  "https://claude.ai/artifact/FzgFWp8psEUk7kXQcHHi6t",
+                     "uuid":  "796d8663-2a8c-4a49-8ce1-91a825654a39",
+                     "icon":  "icons/tend3r.ico",
+                     "iconSha256":  "ee4ba34a921b1d5c4465b05b5177a5661afe6751e93ae921cd7f7f2ffa99584e"
+                 },
+                 {
+                     "id":  "fish3r",
+                     "name":  "Fish3r",
+                     "url":  "https://claude.ai/artifact/EtPLQccQxNZj35xqXk3mZn",
+                     "uuid":  "70737fc1-1176-4ccc-bd6f-20d2093cb5dd",
+                     "icon":  "icons/fish3r.ico",
+                     "iconSha256":  "b2a2479a1e001facd72869a9c52ff616f2180d8af1bbf650d8ec7629e099c7f3"
+                 },
+                 {
+                     "id":  "ledg3r",
+                     "name":  "Ledg3r",
+                     "url":  "https://claude.ai/artifact/Divph8zK4J5xRGbyCyV1wN",
+                     "uuid":  "670853e0-9f17-4423-ad80-0c3494b24011",
+                     "icon":  "icons/ledg3r.ico",
+                     "iconSha256":  "124520f0dcfbc4374dcc26fd0d6eb248ab93893ce08c76c06bd1329024443531"
+                 },
+                 {
+                     "id":  "readii",
+                     "name":  "Readii",
+                     "url":  "https://claude.ai/artifact/XaSN9nhMYZvDiPSsVGRS5U",
+                     "uuid":  "f79d55f3-b4d4-4d19-ba45-ade43e8795b7",
+                     "icon":  "icons/readii.ico",
+                     "iconSha256":  "35e356f9d6d8c74a57a810e29cec15790345d611e0a045b905938a40d5576adc"
+                 },
+                 {
+                     "id":  "t3mplate",
+                     "name":  "T3mplate",
+                     "url":  "https://claude.ai/artifact/2yFdcggPYLxnzd6o6q6ZAZ",
+                     "uuid":  "0ff3ce7f-c87b-45bf-8f49-beaa0b0b0692",
+                     "icon":  "icons/t3mplate.ico",
+                     "iconSha256":  "99b0594fbc69ff4020c2de9848d7a65219f6e25fd98e9f2449399847993cbcd6"
+                 },
+                 {
+                     "id":  "draft3r",
+                     "name":  "Draft3r",
+                     "url":  "https://claude.ai/artifact/SaigTJQTdaJkoA81mcQK4F",
+                     "uuid":  "cf29b27f-fa34-45af-b3bb-b2f98cdb4a0c",
+                     "icon":  "icons/draft3r.ico",
+                     "iconSha256":  "f8e2d66ec139ff15c03fbd793a48be88f5e6d7595358a516b550771a533679ec"
+                 },
+                 {
+                     "id":  "valu3",
+                     "name":  "Valu3",
+                     "url":  "https://claude.ai/artifact/9zYCxCJLHWd6BoVz9pLQf4",
+                     "uuid":  "48d1bc4f-9502-45f9-9b32-fffb0c92fb03",
+                     "icon":  "icons/valu3.ico",
+                     "iconSha256":  "ddfb6b7404974a4b925dec8379ce4e104a165cd29008152c23c852878f099bbf"
+                 }
+             ],
+    "launcher":  {
+                     "version":  "2.0.0",
+                     "url":  "launcher/Tend3r.exe",
+                     "sha256":  "a2126225b9040235946c7c57c2978b7db31f40c34304449803c87501f207d6c7"
+                 }
+}
