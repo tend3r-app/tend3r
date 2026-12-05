@@ -31,8 +31,10 @@ if ($LASTEXITCODE -eq 0 -and $treeJson) { foreach ($t in ($treeJson | ConvertFro
 $files = @()
 $files += Get-ChildItem "$root\icons" -File -Recurse | Where-Object { $_.Extension -in '.ico', '.svg' }
 $files += Get-ChildItem "$root\src" -File
-$files += Get-Item "$root\launcher\Tend3r.exe", "$root\Tend3r-Setup.exe", "$root\apps.src.json", "$root\build.ps1", "$root\make-icon.ps1", "$root\publish.ps1", "$root\release.json", "$root\README.md"
-$files += Get-Item "$root\apps.json"   # always last
+$files += Get-Item "$root\launcher\Tend3r.exe", "$root\Tend3r-Setup.exe", "$root\apps.src.json", "$root\build.ps1", "$root\make-icon.ps1", "$root\publish.ps1", "$root\promote.ps1", "$root\health-check.md", "$root\release.json", "$root\README.md"
+$files += Get-Item "$root\launcher\pilot\Tend3r.exe", "$root\Tend3r-Setup-Pilot.exe" -ErrorAction SilentlyContinue
+$files += Get-Item "$root\apps.pilot.json" -ErrorAction SilentlyContinue   # the lists go last: pilot, then everyone
+$files += Get-Item "$root\apps.json"
 
 $sent = 0
 foreach ($f in $files) {
