@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "whatsNew": "",
+  "apps": [
+    { "id": "tend3r",   "name": "Tend3r",   "url": "https://claude.ai/artifact/FzgFWp8psEUk7kXQcHHi6t", "uuid": "796d8663-2a8c-4a49-8ce1-91a825654a39" },
+    { "id": "fish3r",   "name": "Fish3r",   "url": "https://claude.ai/artifact/EtPLQccQxNZj35xqXk3mZn", "uuid": "70737fc1-1176-4ccc-bd6f-20d2093cb5dd" },
+    { "id": "ledg3r",   "name": "Ledg3r",   "url": "https://claude.ai/artifact/Divph8zK4J5xRGbyCyV1wN", "uuid": "670853e0-9f17-4423-ad80-0c3494b24011" },
+    { "id": "readii",   "name": "Readii",   "url": "https://claude.ai/artifact/XaSN9nhMYZvDiPSsVGRS5U", "uuid": "f79d55f3-b4d4-4d19-ba45-ade43e8795b7" },
+    { "id": "t3mplate", "name": "T3mplate", "url": "https://claude.ai/artifact/2yFdcggPYLxnzd6o6q6ZAZ", "uuid": "0ff3ce7f-c87b-45bf-8f49-beaa0b0b0692" },
+    { "id": "draft3r",  "name": "Draft3r",  "url": "https://claude.ai/artifact/SaigTJQTdaJkoA81mcQK4F", "uuid": "cf29b27f-fa34-45af-b3bb-b2f98cdb4a0c" },
+    { "id": "valu3",    "name": "Valu3",    "url": "https://claude.ai/artifact/9zYCxCJLHWd6BoVz9pLQf4", "uuid": "48d1bc4f-9502-45f9-9b32-fffb0c92fb03" }
+  ]
+}
