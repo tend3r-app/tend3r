@@ -26,7 +26,7 @@ using Microsoft.Win32;
 static class Tend3r
 {
     public const string Name = "Tend3r";
-    public const string Version = "2.0.0";
+    public const string Version = "2.0.1";
     public const string DefaultFeed = "https://raw.githubusercontent.com/OWNER/tend3r/main/apps.json";
     const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tend3r";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -132,10 +132,32 @@ static class Tend3r
             return r;
         }
     }
+    // raw.githubusercontent.com is blocked or flaky on some networks; GitHub's API serves the same file.
+    static readonly System.Text.RegularExpressions.Regex RawGh =
+        new System.Text.RegularExpressions.Regex(@"^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$");
+
     static byte[] Download(string url)
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-        using (var w = new Web()) return w.DownloadData(url + (url.StartsWith("http") ? (url.Contains("?") ? "&" : "?") + "t=" + DateTime.UtcNow.Ticks : ""));
+        try
+        {
+            using (var w = new Web()) return w.DownloadData(url + (url.StartsWith("http") ? (url.Contains("?") ? "&" : "?") + "t=" + DateTime.UtcNow.Ticks : ""));
+        }
+        catch (Exception first)
+        {
+            var m = RawGh.Match(url);
+            if (!m.Success) throw;
+            string api = "https://api.github.com/repos/" + m.Groups[1].Value + "/" + m.Groups[2].Value + "/contents/" + m.Groups[4].Value + "?ref=" + m.Groups[3].Value;
+            try
+            {
+                using (var w = new Web())
+                {
+                    w.Headers[HttpRequestHeader.Accept] = "application/vnd.github.raw";
+                    return w.DownloadData(api);
+                }
+            }
+            catch (Exception second) { throw new Exception(first.Message + " / API: " + second.Message); }
+        }
     }
     static string Resolve(string feedUrl, string rel)
     {
@@ -340,7 +362,7 @@ static class Tend3r
 
     // ---------- sync ----------
     // Returns the what's-new text to show, or null.
-    public static string Sync(bool firstRun)
+    public static string Sync(bool firstRun, bool force = false)
     {
         using (var m = new Mutex(false, "Local\\Tend3rSync"))
         {
@@ -351,8 +373,11 @@ static class Tend3r
                 var st = LoadState();
                 string feedUrl = Get(st, "feed", DefaultFeed);
                 bool desktop = Get(st, "desktop", "1") == "1";
+                // Check the feed at most every 10 minutes (GitHub's free API limit is shared by everyone on one office connection).
+                long last; long.TryParse(Get(st, "checked", "0"), out last);
+                if (!firstRun && !force && DateTime.UtcNow.Ticks - last < TimeSpan.FromMinutes(10).Ticks) return null;
                 Feed feed; string text = null;
-                try { text = Encoding.UTF8.GetString(Download(feedUrl)); feed = ParseFeed(text); }
+                try { text = Encoding.UTF8.GetString(Download(feedUrl)); feed = ParseFeed(text); st["checked"] = DateTime.UtcNow.Ticks.ToString(); SaveState(st); }
                 catch (Exception ex)
                 {
                     Log("feed unavailable (" + ex.Message + "); using cached list");
@@ -398,6 +423,7 @@ static class Tend3r
         }
         var st = LoadState();
         st["desktop"] = desktopIcons ? "1" : "0";
+        st.Remove("seen"); st.Remove("checked"); // a (re)install starts fresh
         if (!string.IsNullOrEmpty(feedOverride)) st["feed"] = feedOverride;
         if (!File.Exists(CacheFile)) File.WriteAllText(CacheFile, Res("apps.json"), Encoding.UTF8);
         SaveState(st);
@@ -457,7 +483,7 @@ static class Tend3r
             if (Has(args, "--sync"))
             {
                 string note = null;
-                try { note = Sync(false); } catch (Exception ex) { Log("sync failed: " + ex.Message); }
+                try { note = Sync(false, Has(args, "--now")); } catch (Exception ex) { Log("sync failed: " + ex.Message); }
                 if (note != null) Notify(note);
                 return 0;
             }
