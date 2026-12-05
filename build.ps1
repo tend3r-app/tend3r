@@ -5,7 +5,10 @@
 #
 #   .\build.ps1 -Owner <github-org>   (bakes in https://raw.githubusercontent.com/<org>/tend3r/main/apps.json)
 #   .\build.ps1 -FeedUrl <url>        (any feed address, e.g. file:///C:/test/apps.json for testing)
-param([string]$Owner, [string]$FeedUrl, [string]$OutDir)
+#   -Channel pilot (default)  writes apps.pilot.json, launcher/pilot/Tend3r.exe, Tend3r-Setup-Pilot.exe
+#                             (only pilot PCs see it; .\promote.ps1 later passes it to everyone)
+#   -Channel stable           writes apps.json, launcher/Tend3r.exe, Tend3r-Setup.exe (everyone at once)
+param([string]$Owner, [string]$FeedUrl, [string]$OutDir, [ValidateSet('pilot', 'stable')][string]$Channel = 'pilot')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 if (-not $OutDir) { $OutDir = $root }
@@ -37,8 +40,11 @@ try {
   $res = @("/resource:$tmp\apps.json,apps.json", "/resource:$root\src\logo.png,logo.png")
   foreach ($a in $src.apps) { $res += "/resource:$root\icons\$($a.id).ico,$($a.id).ico" }
   $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-  New-Item -ItemType Directory -Force "$OutDir\launcher" | Out-Null
-  $exe = "$OutDir\launcher\Tend3r.exe"
+  $sub = if ($Channel -eq 'pilot') { 'launcher/pilot' } else { 'launcher' }
+  $feedName = if ($Channel -eq 'pilot') { 'apps.pilot.json' } else { 'apps.json' }
+  $setupName = if ($Channel -eq 'pilot') { 'Tend3r-Setup-Pilot.exe' } else { 'Tend3r-Setup.exe' }
+  New-Item -ItemType Directory -Force "$OutDir\$sub" | Out-Null
+  $exe = "$OutDir\$sub\Tend3r.exe"
   & $csc /nologo /target:winexe /optimize+ "/win32icon:$root\icons\tend3r.ico" /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:$exe" @res "$tmp\Tend3r.cs"
   if ($LASTEXITCODE -ne 0) { throw 'Compile failed' }
 
@@ -47,13 +53,13 @@ try {
   if ($p.ExitCode -ne 0) { throw "Self-test failed ($($p.ExitCode))" }
 
   # 3. The live feed, with the launcher's version and checksum.
-  $feed.launcher = [ordered]@{ version = $version; url = 'launcher/Tend3r.exe'; sha256 = (Get-Sha $exe) }
-  [IO.File]::WriteAllText("$OutDir\apps.json", (ConvertTo-JsonText $feed), (New-Object Text.UTF8Encoding $false))
+  $feed.launcher = [ordered]@{ version = $version; url = "$sub/Tend3r.exe"; sha256 = (Get-Sha $exe) }
+  [IO.File]::WriteAllText("$OutDir\$feedName", (ConvertTo-JsonText $feed), (New-Object Text.UTF8Encoding $false))
   if ($OutDir -ne $root) {
     New-Item -ItemType Directory -Force "$OutDir\icons" | Out-Null
     foreach ($a in $src.apps) { Copy-Item "$root\icons\$($a.id).ico" "$OutDir\icons\" -Force }
   }
-  Copy-Item $exe "$OutDir\Tend3r-Setup.exe" -Force
-  "Built Tend3r $version, feed v$($feed.version), $($apps.Count) apps -> $OutDir  (feed: $FeedUrl)"
+  Copy-Item $exe "$OutDir\$setupName" -Force
+  "Built Tend3r $version ($Channel), feed v$($feed.version), $($apps.Count) apps -> $OutDir  (feed: $FeedUrl)"
 }
 finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
