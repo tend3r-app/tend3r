@@ -5,6 +5,8 @@
 //   Tend3r.exe --sync           -> silent sync (runs at Windows sign-in)
 //   Tend3r.exe /quiet           -> silent install       Tend3r.exe /uninstall [/quiet] -> remove
 //   Tend3r.exe --selftest       -> exit 0 if this build starts and can read its resources
+//   Tend3r.exe --channel pilot|stable -> get test releases first (apps.pilot.json) or the normal list
+//   A setup file whose name contains "pilot" (Tend3r-Setup-Pilot.exe) installs on the pilot channel.
 //
 // The feed is apps.json (see README). Shortcuts, icons and this program itself follow it.
 using System;
@@ -26,7 +28,7 @@ using Microsoft.Win32;
 static class Tend3r
 {
     public const string Name = "Tend3r";
-    public const string Version = "2.0.1";
+    public const string Version = "2.1.0";
     public const string DefaultFeed = "https://raw.githubusercontent.com/OWNER/tend3r/main/apps.json";
     const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tend3r";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -73,6 +75,27 @@ static class Tend3r
     }
     static void SaveState(Dictionary<string, string> d) { File.WriteAllLines(StateFile, d.Select(kv => kv.Key + "=" + kv.Value)); }
     static string Get(Dictionary<string, string> d, string k, string def) { string v; return d.TryGetValue(k, out v) && v != "" ? v : def; }
+
+    // ---------- channel ----------
+    // Pilot PCs read apps.pilot.json next to apps.json, so a release can be tried before everyone gets it.
+    public static bool IsPilot(Dictionary<string, string> st) { return Get(st, "channel", "stable") == "pilot"; }
+    public static bool IsPilot() { return IsPilot(LoadState()); }
+    static string PilotUrl(string feed)
+    {
+        int i = feed.LastIndexOf("apps.json", StringComparison.OrdinalIgnoreCase);
+        return i >= 0 && i == feed.Length - 9 ? feed.Substring(0, i) + "apps.pilot.json" : feed;
+    }
+    public static bool SetupIsPilot(string[] args)
+    {
+        try { if (Path.GetFileName(Assembly.GetExecutingAssembly().Location).IndexOf("pilot", StringComparison.OrdinalIgnoreCase) >= 0) return true; } catch { }
+        return Has(args, "/pilot", "--pilot");
+    }
+    static void SetChannel(string channel)
+    {
+        Directory.CreateDirectory(Dir);
+        var st = LoadState(); st["channel"] = channel; st.Remove("checked"); SaveState(st);
+        Log("channel set to " + channel);
+    }
 
     // ---------- feed ----------
     public class App { public string Id, Name, Url, Uuid, Icon, IconSha; }
@@ -371,7 +394,8 @@ static class Tend3r
             {
                 CleanupOld();
                 var st = LoadState();
-                string feedUrl = Get(st, "feed", DefaultFeed);
+                string stableUrl = Get(st, "feed", DefaultFeed);
+                string feedUrl = IsPilot(st) ? PilotUrl(stableUrl) : stableUrl;
                 bool desktop = Get(st, "desktop", "1") == "1";
                 // Check the feed at most every 10 minutes (GitHub's free API limit is shared by everyone on one office connection).
                 long last; long.TryParse(Get(st, "checked", "0"), out last);
@@ -380,8 +404,16 @@ static class Tend3r
                 try { text = Encoding.UTF8.GetString(Download(feedUrl)); feed = ParseFeed(text); st["checked"] = DateTime.UtcNow.Ticks.ToString(); SaveState(st); }
                 catch (Exception ex)
                 {
-                    Log("feed unavailable (" + ex.Message + "); using cached list");
-                    feed = CachedFeed(); feedUrl = null; text = null;
+                    feed = null; text = null;
+                    if (feedUrl != stableUrl)
+                    {
+                        // No usable pilot list: follow the normal one.
+                        Log("pilot list unavailable (" + ex.Message + "); using the normal list");
+                        try { text = Encoding.UTF8.GetString(Download(stableUrl)); feed = ParseFeed(text); feedUrl = stableUrl; st["checked"] = DateTime.UtcNow.Ticks.ToString(); SaveState(st); }
+                        catch (Exception ex2) { Log("feed unavailable (" + ex2.Message + "); using cached list"); }
+                    }
+                    else Log("feed unavailable (" + ex.Message + "); using cached list");
+                    if (feed == null) { feed = CachedFeed(); feedUrl = null; text = null; }
                 }
                 EnsureIcons(feed, feedUrl);
                 ApplyShortcuts(feed, desktop);
@@ -412,7 +444,7 @@ static class Tend3r
     }
 
     // ---------- install / uninstall ----------
-    public static string Install(bool desktopIcons, string feedOverride)
+    public static string Install(bool desktopIcons, string feedOverride, bool pilot = false)
     {
         Directory.CreateDirectory(Dir); Directory.CreateDirectory(IconDir);
         string me = Assembly.GetExecutingAssembly().Location;
@@ -425,6 +457,7 @@ static class Tend3r
         st["desktop"] = desktopIcons ? "1" : "0";
         st.Remove("seen"); st.Remove("checked"); // a (re)install starts fresh
         if (!string.IsNullOrEmpty(feedOverride)) st["feed"] = feedOverride;
+        if (pilot) st["channel"] = "pilot"; // a normal setup file keeps whatever channel the PC is on
         if (!File.Exists(CacheFile)) File.WriteAllText(CacheFile, Res("apps.json"), Encoding.UTF8);
         SaveState(st);
 
@@ -447,7 +480,7 @@ static class Tend3r
         var claude = ClaudeInstalls();
         var feed = CachedFeed();
         int n = feed.Apps.Count(a => claude.ContainsKey(a.Uuid));
-        Log("installed " + Version);
+        Log("installed " + Version + (IsPilot() ? " (pilot)" : ""));
         return n + " of " + feed.Apps.Count + " apps open in Claude desktop; the rest open in your browser.";
     }
 
@@ -462,7 +495,7 @@ static class Tend3r
         { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
     }
 
-    static bool Has(string[] args, params string[] names) { return args.Any(a => names.Any(n => a.Equals(n, StringComparison.OrdinalIgnoreCase))); }
+    public static bool Has(string[] args, params string[] names) { return args.Any(a => names.Any(n => a.Equals(n, StringComparison.OrdinalIgnoreCase))); }
     static string After(string[] args, string name) { int i = Array.FindIndex(args, a => a.Equals(name, StringComparison.OrdinalIgnoreCase)); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
 
     [STAThread]
@@ -487,9 +520,19 @@ static class Tend3r
                 if (note != null) Notify(note);
                 return 0;
             }
+            string ch = After(args, "--channel");
+            if (ch != null)
+            {
+                ch = ch.ToLowerInvariant();
+                if (ch != "pilot" && ch != "stable") throw new Exception("--channel must be pilot or stable");
+                SetChannel(ch);
+                try { Sync(false, true); } catch (Exception ex) { Log("sync failed: " + ex.Message); }
+                if (!quiet) MessageBox.Show(ch == "pilot" ? "This PC now gets Tend3r test releases first." : "This PC now gets the normal Tend3r releases.", Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return 0;
+            }
             if (quiet)
             {
-                if (Has(args, "/uninstall")) Uninstall(); else Install(!Has(args, "--no-desktop"), After(args, "--feed"));
+                if (Has(args, "/uninstall")) Uninstall(); else Install(!Has(args, "--no-desktop"), After(args, "--feed"), SetupIsPilot(args));
                 return 0;
             }
             SetProcessDPIAware();
@@ -505,7 +548,7 @@ static class Tend3r
                 }
                 return 0;
             }
-            Application.Run(new SetupForm(After(args, "--feed")));
+            Application.Run(new SetupForm(After(args, "--feed"), Tend3r.SetupIsPilot(args)));
             return 0;
         }
         catch (Exception ex)
@@ -523,16 +566,17 @@ class SetupForm : Form
     readonly Button main = new Button(), remove = new Button();
     readonly Label status = new Label();
     readonly string feedOverride;
+    readonly bool pilot;
     bool done;
     float k = 1f;
     Point P(int x, int y) { return new Point((int)(x * k), (int)(y * k)); }
     Size Z(int w, int h) { return new Size((int)(w * k), (int)(h * k)); }
     static readonly Color Navy = Color.FromArgb(15, 42, 69);
 
-    public SetupForm(string feed)
+    public SetupForm(string feed, bool pilotCopy)
     {
-        feedOverride = feed;
-        Text = "Tend3r Setup";
+        feedOverride = feed; pilot = pilotCopy;
+        Text = pilot ? "Tend3r Setup (pilot)" : "Tend3r Setup";
         Font = new Font("Segoe UI", 10f);
         AutoScaleMode = AutoScaleMode.None;
         using (var g = CreateGraphics()) k = g.DpiX / 96f;
@@ -557,7 +601,7 @@ class SetupForm : Form
         desktop.Location = P(146, 160); desktop.AutoSize = true;
 
         status.Location = P(146, 196); status.Size = Z(360, 52); status.ForeColor = Color.FromArgb(60, 72, 84);
-        status.Text = "No admin rights needed. Sign in to Claude to use the apps.";
+        status.Text = pilot ? "Pilot copy: you get new versions a little before everyone else. No admin rights needed." : "No admin rights needed. Sign in to Claude to use the apps.";
 
         main.Size = Z(150, 40); main.Location = P(352, 266);
         main.FlatStyle = FlatStyle.Flat; main.BackColor = Navy; main.ForeColor = Color.White; main.FlatAppearance.BorderSize = 0;
@@ -586,7 +630,7 @@ class SetupForm : Form
         main.Enabled = false; remove.Enabled = false; Cursor = Cursors.WaitCursor;
         try
         {
-            string note = Tend3r.Install(desktop.Checked, feedOverride);
+            string note = Tend3r.Install(desktop.Checked, feedOverride, pilot);
             status.Text = "Installed. " + note;
             main.Text = "Open Tend3r"; done = true;
             remove.Visible = false; desktop.Enabled = false;
