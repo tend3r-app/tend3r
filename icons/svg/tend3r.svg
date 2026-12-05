@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512">
+  <rect width="120" height="120" rx="28" fill="#0F2A45"/>
+  <!-- three app bars, one per product colour -->
+  <rect x="18" y="22" width="9" height="20" rx="4.5" fill="#14B8A6" transform="rotate(30 22.5 32)"/>
+  <rect x="18" y="50" width="9" height="20" rx="4.5" fill="#818CF8" transform="rotate(30 22.5 60)"/>
+  <rect x="18" y="78" width="9" height="20" rx="4.5" fill="#FB923C" transform="rotate(30 22.5 88)"/>
+  <g transform="translate(10 0)">
+    <path d="M38 36C38 22 82 22 82 40C82 53 64 55 56 55C64 55 85 57 85 73C85 92 36 92 34 75" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
