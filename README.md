@@ -25,7 +25,7 @@ Every shortcut runs `Tend3r.exe --open <app>`. It opens the app at once (in Clau
 2. `.\build.ps1 -Owner <github-org>` compiles, self-tests and writes `apps.json`.
 3. `.\publish.ps1 -Message "what changed"` uploads only what changed (needs the GitHub CLI, signed in once).
 
-Installed PCs pick it up the next time someone opens an app or signs in to Windows. GitHub can take up to 5 minutes to serve the new list.
+Installed PCs pick it up the next time someone opens an app or signs in to Windows. GitHub can take up to 5 minutes to serve the new list, and each PC checks at most every 10 minutes (run `Tend3r.exe --sync --now` to check at once). If raw.githubusercontent.com is blocked on a network, the launcher falls back to GitHub's API.
 
 ## Safety
 
