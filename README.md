@@ -2,7 +2,7 @@
 
 Installer, launcher and self-updater for the Tend3r bid apps (Fish3r, Ledg3r, Readii, T3mplate, Draft3r, Valu3 and the Tend3r hub). The apps themselves are claude.ai pages and update live; this repo keeps everyone's shortcuts, icons and launcher in step.
 
-**New to Tend3r?** Download [Tend3r-Setup.exe](Tend3r-Setup.exe) (choose *Download raw file*), run it, and click Install. If Windows says "Windows protected your PC", click **More info → Run anyway**. You need a Valence Claude login to use the apps.
+**New to Tend3r?** Download [Tend3r-Setup.exe](https://github.com/tend3r-app/tend3r/releases/latest/download/Tend3r-Setup.exe), run it, and click Install. If Windows says "Windows protected your PC", click **More info → Run anyway**. You need a Valence Claude login to use the apps.
 
 ## How updates reach PCs
 
@@ -24,6 +24,7 @@ Every shortcut runs `Tend3r.exe --open <app>`. It opens the app at once (in Clau
 1. Edit `apps.src.json` (add/remove/rename apps), add any new icon, raise `version` by 1 and write a short `whatsNew`.
 2. `.\build.ps1 -Owner <github-org>` compiles, self-tests and writes `apps.json`.
 3. `.\publish.ps1 -Message "what changed"` uploads only what changed (needs the GitHub CLI, signed in once).
+4. If you raised the launcher `Version`, also refresh the download link: `gh release create v<version> Tend3r-Setup.exe --repo tend3r-app/tend3r --title "Tend3r <version>" --notes "..." --latest`.
 
 Installed PCs pick it up the next time someone opens an app or signs in to Windows. GitHub can take up to 5 minutes to serve the new list, and each PC checks at most every 10 minutes (run `Tend3r.exe --sync --now` to check at once). If raw.githubusercontent.com is blocked on a network, the launcher falls back to GitHub's API.
 
