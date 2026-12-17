@@ -1,6 +1,6 @@
 {
-    "version":  3,
-    "whatsNew":  "Tend3r Suite 2.0: one installer and one release for everyone",
+    "version":  4,
+    "whatsNew":  "",
     "apps":  [
                  {
                      "id":  "tend3r",
@@ -60,8 +60,8 @@
                  }
              ],
     "launcher":  {
-                     "version":  "2.2.0",
+                     "version":  "2.3.0",
                      "url":  "launcher/Tend3r.exe",
-                     "sha256":  "4c6bc8d01e22516d56b6d9cb2728c7b3269a5ff6cdbeeb317a92f51fb1ae5aec"
+                     "sha256":  "362ce7cb8434a013b2acb0253f97b82b41c26a52199b36e5ca0ed9a20752f44b"
                  }
 }
