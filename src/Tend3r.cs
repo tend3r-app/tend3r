@@ -1,4 +1,4 @@
-// Tend3r: installer, launcher and self-updater for the Tend3r app suite (Windows, per user, no admin).
+﻿// Tend3r: installer, launcher and self-updater for the Tend3r app suite (Windows, per user, no admin).
 //
 //   Tend3r-Setup.exe            -> setup window (install / reinstall / uninstall)
 //   Tend3r.exe --open <id>      -> open an app at once, then sync with the feed in the background
@@ -29,7 +29,7 @@ using Microsoft.Win32;
 static class Tend3r
 {
     public const string Name = "Tend3r";
-    public const string Version = "2.3.0";
+    public const string Version = "2.4.0";
     public const string DefaultFeed = "https://raw.githubusercontent.com/OWNER/tend3r/main/apps.json";
     const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tend3r";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -230,6 +230,46 @@ static class Tend3r
         else
             Process.Start(new ProcessStartInfo(app.Url) { UseShellExecute = true });
     }
+
+    // ---------- guided install into Claude desktop ----------
+    // Claude desktop installs an artifact as a desktop app only from its own Install button, so Tend3r cannot do it
+    // silently (and never edits Claude's app list). It can open the app inside Claude desktop, so the person makes one click.
+    public static List<App> MissingInClaude()
+    {
+        var list = new List<App>();
+        try
+        {
+            if (!File.Exists(ClaudeExe)) return list;
+            var have = ClaudeInstalls();
+            foreach (var a in CachedFeed().Apps) if (!have.ContainsKey(a.Uuid)) list.Add(a);
+        }
+        catch { }
+        return list;
+    }
+    public static string ClaudeLink(App a)
+    {
+        // https://claude.ai/artifact/<id> becomes claude://claude.ai/artifact/<id>; only that fixed shape is ever used.
+        string u = a.Url ?? "";
+        const string p = "https://claude.ai/artifact/";
+        if (!u.StartsWith(p, StringComparison.Ordinal)) return "";
+        string id = u.Substring(p.Length);
+        if (id.Length == 0 || id.Length > 40 || id.Any(c => !char.IsLetterOrDigit(c))) return "";
+        return "claude://claude.ai/artifact/" + id;
+    }
+    // Opens the next app that is not yet in Claude desktop. Returns its name, or "" when none is left.
+    public static string OpenNextForInstall()
+    {
+        var missing = MissingInClaude();
+        if (missing.Count == 0) return "";
+        var app = missing[0];
+        string link = ClaudeLink(app);
+        if (link == "") { Process.Start(new ProcessStartInfo(app.Url) { UseShellExecute = true }); return app.Name; }
+        if (Environment.GetEnvironmentVariable("TEND3R_DRYRUN") == "1") { Log("would open " + link + " in Claude desktop to install " + app.Id); return app.Name; }
+        Log("opening " + app.Id + " in Claude desktop so it can be installed");
+        Process.Start(new ProcessStartInfo(ClaudeExe, "\"" + link + "\"") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(ClaudeExe) });
+        return app.Name;
+    }
+    public static string MissingNames() { return string.Join(", ", MissingInClaude().Select(a => a.Name)); }
 
     // ---------- tend3r:// links ----------
     // A page link tend3r://open/fish3r opens the installed Fish3r. Only an app id is ever taken from the link.
@@ -510,7 +550,8 @@ static class Tend3r
         var feed = CachedFeed();
         int n = feed.Apps.Count(a => claude.ContainsKey(a.Uuid));
         Log("installed " + Version + (IsPilot() ? " (pilot)" : ""));
-        return n + " of " + feed.Apps.Count + " apps open in Claude desktop; the rest open in your browser.";
+        if (n == feed.Apps.Count) return "All " + n + " apps open in Claude desktop.";
+        return n + " of " + feed.Apps.Count + " apps open in Claude desktop so far.";
     }
 
     public static void Uninstall()
@@ -564,6 +605,15 @@ static class Tend3r
                 string note = null;
                 try { note = Sync(false, Has(args, "--now")); } catch (Exception ex) { Log("sync failed: " + ex.Message); }
                 if (note != null) Notify(note);
+                return 0;
+            }
+            if (Has(args, "--desktop"))
+            {
+                string nxt = OpenNextForInstall();
+                if (!quiet)
+                    MessageBox.Show(nxt == "" ? "All Tend3r apps are already installed in Claude desktop."
+                        : "Opened " + nxt + " in Claude desktop. Click Install there, then run this again for the next one.\n\nStill to add: " + MissingNames() + ".",
+                        Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return 0;
             }
             string ch = After(args, "--channel");
@@ -629,7 +679,7 @@ class SetupForm : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false; MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = Z(520, 330);
+        ClientSize = Z(520, 356);
         BackColor = Color.White;
         var asm = Assembly.GetExecutingAssembly();
         using (var s = asm.GetManifestResourceStream("tend3r.ico")) Icon = new Icon(s);
@@ -646,15 +696,15 @@ class SetupForm : Form
         desktop.Text = "Put an icon for every app on my desktop"; desktop.Checked = true;
         desktop.Location = P(146, 160); desktop.AutoSize = true;
 
-        status.Location = P(146, 192); status.Size = Z(360, 70); status.ForeColor = Color.FromArgb(60, 72, 84);
+        status.Location = P(146, 192); status.Size = Z(360, 92); status.ForeColor = Color.FromArgb(60, 72, 84);
         status.Text = "No admin rights needed. Afterwards, sign in to Claude with your Valence account to use the apps.";
 
-        main.Size = Z(150, 40); main.Location = P(352, 266);
+        main.Size = Z(150, 40); main.Location = P(352, 292);
         main.FlatStyle = FlatStyle.Flat; main.BackColor = Navy; main.ForeColor = Color.White; main.FlatAppearance.BorderSize = 0;
         main.Font = new Font("Segoe UI Semibold", 10.5f);
         main.Click += OnMain;
 
-        remove.Text = "Uninstall"; remove.Size = Z(110, 40); remove.Location = P(232, 266);
+        remove.Text = "Uninstall"; remove.Size = Z(110, 40); remove.Location = P(232, 292);
         remove.FlatStyle = FlatStyle.Flat; remove.Click += OnRemove;
 
         bool installed = Tend3r.IsInstalled();
@@ -668,6 +718,12 @@ class SetupForm : Form
 
     void OnMain(object s, EventArgs e)
     {
+        if (guided)
+        {
+            string opened = Tend3r.OpenNextForInstall();
+            ShowGuidedStatus(opened);
+            return;
+        }
         if (done)
         {
             Close(); return;
@@ -680,9 +736,33 @@ class SetupForm : Form
             try { Tend3r.Open(Tend3r.CachedFeed().Apps[0].Id); } catch { }
             main.Text = "Close"; done = true;
             remove.Visible = false; desktop.Enabled = false;
+            if (Tend3r.MissingInClaude().Count > 0) StartGuided();
         }
         catch (Exception ex) { Tend3r.Log("install failed: " + ex); status.Text = "Install failed: " + ex.Message; }
         finally { main.Enabled = true; Cursor = Cursors.Default; }
+    }
+
+    bool guided;
+    void StartGuided()
+    {
+        guided = true;
+        main.Size = Z(230, 40); main.Location = P(272, 292);
+        main.Text = "Add " + Tend3r.MissingInClaude().Count + " to Claude desktop";
+        remove.Text = "Close"; remove.Visible = true; remove.Enabled = true; remove.Location = P(152, 292); remove.Size = Z(110, 40);
+        remove.Click -= OnRemove; remove.Click += (a, b) => Close();
+        status.Text = "Installed. To open every app in Claude desktop, press the button: each app opens in Claude, and you click Install there. Still to add: " + Tend3r.MissingNames() + ".";
+    }
+    void ShowGuidedStatus(string opened)
+    {
+        int left = Tend3r.MissingInClaude().Count;
+        if (opened == "" || left == 0)
+        {
+            status.Text = "All apps now open in Claude desktop.";
+            main.Text = "Close"; guided = false; done = true; remove.Visible = false;
+            return;
+        }
+        main.Text = "Add next to Claude desktop";
+        status.Text = "Opened " + opened + " in Claude: click Install there, then press the button again. Still to add: " + Tend3r.MissingNames() + ".";
     }
 
     void OnRemove(object s, EventArgs e)
