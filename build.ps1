@@ -8,8 +8,9 @@
 #   -Channel pilot (default)  writes apps.pilot.json, launcher/pilot/Tend3r.exe, Tend3r-Setup-Pilot.exe
 #                             (only pilot PCs see it; .\promote.ps1 later passes it to everyone)
 #   -Channel stable           writes apps.json, launcher/Tend3r.exe, Tend3r-Setup.exe (everyone at once)
-param([string]$Owner, [string]$FeedUrl, [string]$OutDir, [ValidateSet('pilot', 'stable')][string]$Channel = 'pilot')
+param([string]$Owner, [string]$FeedUrl, [string]$OutDir, [string]$Channel = 'stable')
 $ErrorActionPreference = 'Stop'
+$Channel = 'stable' # Suite 2.0: one release for everyone (the pilot channel is retired)
 $root = $PSScriptRoot
 if (-not $OutDir) { $OutDir = $root }
 if (-not $FeedUrl) { if ($Owner) { $FeedUrl = "https://raw.githubusercontent.com/$Owner/tend3r/main/apps.json" } else { throw 'Give -Owner or -FeedUrl' } }
@@ -60,6 +61,8 @@ try {
     foreach ($a in $src.apps) { Copy-Item "$root\icons\$($a.id).ico" "$OutDir\icons\" -Force }
   }
   Copy-Item $exe "$OutDir\$setupName" -Force
+  # PCs installed from the old pilot file still read apps.pilot.json until they update: give them the same list.
+  Copy-Item "$OutDir\apps.json" "$OutDir\apps.pilot.json" -Force
   "Built Tend3r $version ($Channel), feed v$($feed.version), $($apps.Count) apps -> $OutDir  (feed: $FeedUrl)"
 }
 finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
