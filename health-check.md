@@ -16,9 +16,8 @@ Weekly Tend3r health check. Tend3r is Louis's suite of bid apps (claude.ai artif
 
 3. Download links. With PowerShell (Invoke-WebRequest -Method Head -MaximumRedirection 5 -UseBasicParsing) check both return 200:
    https://github.com/tend3r-app/tend3r/releases/latest/download/Tend3r-Setup.exe
-   https://github.com/tend3r-app/tend3r/releases/latest/download/Tend3r-Setup-Pilot.exe
 
-4. Releases. Using the GitHub CLI (gh; if not on PATH it is under %LOCALAPPDATA%\Microsoft\WinGet\Packages\GitHub.cli_*\bin\gh.exe), read the `version` and `launcher.version` of apps.json and apps.pilot.json: `gh api repos/tend3r-app/tend3r/contents/<file> -H "Accept: application/vnd.github.raw"`. If the pilot list is ahead of the normal one, say so and how long ago apps.pilot.json last changed (`gh api "repos/tend3r-app/tend3r/commits?path=apps.pilot.json&per_page=1" --jq ".[0].commit.committer.date"`). Over 14 days ahead: suggest Louis says "promote Tend3r" if the pilot went well. If gh is not signed in, skip this item and say so.
+4. Releases. Using the GitHub CLI (gh; if not on PATH it is under %LOCALAPPDATA%\Microsoft\WinGet\Packages\GitHub.cli_*\bin\gh.exe), read `version` and `launcher.version` of apps.json (`gh api repos/tend3r-app/tend3r/contents/apps.json -H "Accept: application/vnd.github.raw"`) and the latest release tag (`gh release view --repo tend3r-app/tend3r --json tagName --jq .tagName`). Since Tend3r Suite 2.0 there is one release for everyone: report a problem only if the release tag is not v<launcher.version>. If gh is not signed in, skip this item and say so.
 
 5. This PC. Read the last 40 lines of %LOCALAPPDATA%\Programs\Tend3r\tend3r.log. Report lines from the last 7 days that contain "failed", "rejected", "error" or "unavailable" (the occasional "feed unavailable" is fine if later lines show a successful check). Report the installed version from %LOCALAPPDATA%\Programs\Tend3r\apps.json (`launcher.version`) and the channel from state.txt (`channel=`, absent means normal).
 
