@@ -2,6 +2,7 @@
 //
 //   Tend3r-Setup.exe            -> setup window (install / reinstall / uninstall)
 //   Tend3r.exe --open <id>      -> open an app at once, then sync with the feed in the background
+//   Tend3r.exe --url tend3r://open/<id>  -> the same, from a link in one of the apps (tend3r:// is registered for this user)
 //   Tend3r.exe --sync           -> silent sync (runs at Windows sign-in)
 //   Tend3r.exe /quiet           -> silent install       Tend3r.exe /uninstall [/quiet] -> remove
 //   Tend3r.exe --selftest       -> exit 0 if this build starts and can read its resources
@@ -28,10 +29,11 @@ using Microsoft.Win32;
 static class Tend3r
 {
     public const string Name = "Tend3r";
-    public const string Version = "2.2.0";
+    public const string Version = "2.3.0";
     public const string DefaultFeed = "https://raw.githubusercontent.com/OWNER/tend3r/main/apps.json";
     const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tend3r";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    const string ProtoKey = @"Software\Classes\tend3r";   // tend3r:// links, this user only
 
     // ---------- paths ----------
     static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }
@@ -229,6 +231,32 @@ static class Tend3r
             Process.Start(new ProcessStartInfo(app.Url) { UseShellExecute = true });
     }
 
+    // ---------- tend3r:// links ----------
+    // A page link tend3r://open/fish3r opens the installed Fish3r. Only an app id is ever taken from the link.
+    public static string UrlAppId(string url)
+    {
+        if (string.IsNullOrEmpty(url)) return "";
+        string u = url.Trim().Trim('"');
+        if (!u.StartsWith("tend3r:", StringComparison.OrdinalIgnoreCase)) return "";
+        u = u.Substring(7).TrimStart('/');
+        int cut = u.IndexOfAny(new[] { '?', '#' }); if (cut >= 0) u = u.Substring(0, cut);
+        var parts = u.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+        string id = parts.Length >= 2 && parts[0].Equals("open", StringComparison.OrdinalIgnoreCase) ? parts[1] : parts.Length == 1 ? parts[0] : "";
+        id = id.ToLowerInvariant();
+        if (id.Length == 0 || id.Length > 40 || id.Any(c => !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'))) return "";
+        return id;
+    }
+    static void RegisterLinks()
+    {
+        try
+        {
+            using (var k = Registry.CurrentUser.CreateSubKey(ProtoKey)) { k.SetValue("", "URL:Tend3r"); k.SetValue("URL Protocol", ""); }
+            using (var k = Registry.CurrentUser.CreateSubKey(ProtoKey + @"\DefaultIcon")) k.SetValue("", "\"" + Exe + "\",0");
+            using (var k = Registry.CurrentUser.CreateSubKey(ProtoKey + @"\shell\open\command")) k.SetValue("", "\"" + Exe + "\" --url \"%1\"");
+        }
+        catch (Exception ex) { Log("could not register tend3r:// links: " + ex.Message); }
+    }
+
     // ---------- shortcuts ----------
     static dynamic Shell() { return Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); }
 
@@ -416,6 +444,7 @@ static class Tend3r
                 }
                 EnsureIcons(feed, feedUrl);
                 ApplyShortcuts(feed, desktop);
+                if (IsInstalled()) RegisterLinks();   // existing installs pick up tend3r:// links after the self-update
                 if (text != null) File.WriteAllText(CacheFile, text, Encoding.UTF8);
                 if (feedUrl != null) try { UpdateLauncher(feed, feedUrl); } catch (Exception ex) { Log("launcher update failed: " + ex.Message); }
 
@@ -463,6 +492,7 @@ static class Tend3r
         Sync(true);
 
         using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) k.SetValue(Name, "\"" + Exe + "\" --sync");
+        RegisterLinks();
         using (var k = Registry.CurrentUser.CreateSubKey(UninstallKey))
         {
             k.SetValue("DisplayName", Name);
@@ -489,6 +519,7 @@ static class Tend3r
         try { if (Directory.Exists(StartDir)) Directory.Delete(StartDir, true); } catch { }
         try { using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) if (k != null) k.DeleteValue(Name, false); } catch { }
         try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false); } catch { }
+        try { Registry.CurrentUser.DeleteSubKeyTree(ProtoKey, false); } catch { }
         RefreshShell();
         Process.Start(new ProcessStartInfo("cmd.exe", "/c ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"" + Dir + "\"")
         { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
@@ -503,7 +534,23 @@ static class Tend3r
         bool quiet = Has(args, "/quiet", "/s", "--quiet");
         try
         {
-            if (Has(args, "--selftest")) { ParseFeed(Res("apps.json")); return ResBytes("tend3r.ico") != null ? 0 : 2; }
+            if (Has(args, "--selftest"))
+            {
+                ParseFeed(Res("apps.json"));
+                if (UrlAppId("tend3r://open/fish3r/") != "fish3r" || UrlAppId("tend3r:open/Draft3r#pack=1") != "draft3r" || UrlAppId("tend3r://fish3r") != "fish3r"
+                    || UrlAppId("tend3r://open/../x") != "" || UrlAppId("https://claude.ai/x") != "" || UrlAppId("tend3r://open/a b") != "") return 3;
+                return ResBytes("tend3r.ico") != null ? 0 : 2;
+            }
+            if (Has(args, "--url"))
+            {
+                string id = UrlAppId(After(args, "--url"));
+                if (id == "") { Log("ignored link: " + (After(args, "--url") ?? "")); return 0; }
+                try { Open(id); } catch (Exception ex) { Log("open failed: " + ex.Message); }
+                string note = null;
+                try { note = Sync(false); } catch (Exception ex) { Log("sync failed: " + ex.Message); }
+                if (note != null) Notify(note);
+                return 0;
+            }
             if (Has(args, "--open"))
             {
                 try { Open(After(args, "--open") ?? ""); } catch (Exception ex) { Log("open failed: " + ex.Message); }
