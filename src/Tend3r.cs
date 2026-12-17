@@ -5,8 +5,8 @@
 //   Tend3r.exe --sync           -> silent sync (runs at Windows sign-in)
 //   Tend3r.exe /quiet           -> silent install       Tend3r.exe /uninstall [/quiet] -> remove
 //   Tend3r.exe --selftest       -> exit 0 if this build starts and can read its resources
-//   Tend3r.exe --channel pilot|stable -> get test releases first (apps.pilot.json) or the normal list
-//   A setup file whose name contains "pilot" (Tend3r-Setup-Pilot.exe) installs on the pilot channel.
+//   Tend3r Suite 2.0: one setup file and one release for everyone. The old pilot channel is retired:
+//   every PC reads apps.json (PCs installed from the old pilot file move over by themselves).
 //
 // The feed is apps.json (see README). Shortcuts, icons and this program itself follow it.
 using System;
@@ -28,7 +28,7 @@ using Microsoft.Win32;
 static class Tend3r
 {
     public const string Name = "Tend3r";
-    public const string Version = "2.1.0";
+    public const string Version = "2.2.0";
     public const string DefaultFeed = "https://raw.githubusercontent.com/OWNER/tend3r/main/apps.json";
     const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tend3r";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -78,7 +78,7 @@ static class Tend3r
 
     // ---------- channel ----------
     // Pilot PCs read apps.pilot.json next to apps.json, so a release can be tried before everyone gets it.
-    public static bool IsPilot(Dictionary<string, string> st) { return Get(st, "channel", "stable") == "pilot"; }
+    public static bool IsPilot(Dictionary<string, string> st) { return false; } // one release for everyone since Suite 2.0
     public static bool IsPilot() { return IsPilot(LoadState()); }
     static string PilotUrl(string feed)
     {
@@ -87,8 +87,7 @@ static class Tend3r
     }
     public static bool SetupIsPilot(string[] args)
     {
-        try { if (Path.GetFileName(Assembly.GetExecutingAssembly().Location).IndexOf("pilot", StringComparison.OrdinalIgnoreCase) >= 0) return true; } catch { }
-        return Has(args, "/pilot", "--pilot");
+        return false; // retired: every setup file installs the same release
     }
     static void SetChannel(string channel)
     {
@@ -457,7 +456,7 @@ static class Tend3r
         st["desktop"] = desktopIcons ? "1" : "0";
         st.Remove("seen"); st.Remove("checked"); // a (re)install starts fresh
         if (!string.IsNullOrEmpty(feedOverride)) st["feed"] = feedOverride;
-        if (pilot) st["channel"] = "pilot"; // a normal setup file keeps whatever channel the PC is on
+        st.Remove("channel"); // one release for everyone
         if (!File.Exists(CacheFile)) File.WriteAllText(CacheFile, Res("apps.json"), Encoding.UTF8);
         SaveState(st);
 
@@ -525,9 +524,9 @@ static class Tend3r
             {
                 ch = ch.ToLowerInvariant();
                 if (ch != "pilot" && ch != "stable") throw new Exception("--channel must be pilot or stable");
-                SetChannel(ch);
+                SetChannel("stable");
                 try { Sync(false, true); } catch (Exception ex) { Log("sync failed: " + ex.Message); }
-                if (!quiet) MessageBox.Show(ch == "pilot" ? "This PC now gets Tend3r test releases first." : "This PC now gets the normal Tend3r releases.", Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (!quiet) MessageBox.Show("Tend3r now has one release for everyone, so there is nothing to switch.", Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return 0;
             }
             if (quiet)
@@ -576,7 +575,7 @@ class SetupForm : Form
     public SetupForm(string feed, bool pilotCopy)
     {
         feedOverride = feed; pilot = pilotCopy;
-        Text = pilot ? "Tend3r Setup (pilot)" : "Tend3r Setup";
+        Text = "Tend3r Suite Setup";
         Font = new Font("Segoe UI", 10f);
         AutoScaleMode = AutoScaleMode.None;
         using (var g = CreateGraphics()) k = g.DpiX / 96f;
@@ -590,7 +589,7 @@ class SetupForm : Form
 
         var logo = new PictureBox { Location = P(28, 28), Size = Z(96, 96), SizeMode = PictureBoxSizeMode.Zoom };
         logo.Image = Image.FromStream(asm.GetManifestResourceStream("logo.png"));
-        var title = new Label { Text = "Tend3r", Font = new Font("Segoe UI Semibold", 22f), ForeColor = Navy, Location = P(144, 30), AutoSize = true };
+        var title = new Label { Text = "Tend3r Suite", Font = new Font("Segoe UI Semibold", 22f), ForeColor = Navy, Location = P(144, 30), AutoSize = true };
         var names = string.Join(", ", Tend3r.CachedFeed().Apps.Select(a => a.Name));
         var sub = new Label
         {
@@ -600,8 +599,8 @@ class SetupForm : Form
         desktop.Text = "Put an icon for every app on my desktop"; desktop.Checked = true;
         desktop.Location = P(146, 160); desktop.AutoSize = true;
 
-        status.Location = P(146, 196); status.Size = Z(360, 52); status.ForeColor = Color.FromArgb(60, 72, 84);
-        status.Text = pilot ? "Pilot copy: you get new versions a little before everyone else. No admin rights needed." : "No admin rights needed. Sign in to Claude to use the apps.";
+        status.Location = P(146, 192); status.Size = Z(360, 70); status.ForeColor = Color.FromArgb(60, 72, 84);
+        status.Text = "No admin rights needed. Afterwards, sign in to Claude with your Valence account to use the apps.";
 
         main.Size = Z(150, 40); main.Location = P(352, 266);
         main.FlatStyle = FlatStyle.Flat; main.BackColor = Navy; main.ForeColor = Color.White; main.FlatAppearance.BorderSize = 0;
@@ -624,15 +623,15 @@ class SetupForm : Form
     {
         if (done)
         {
-            try { Tend3r.Open(Tend3r.CachedFeed().Apps[0].Id); } catch { }
             Close(); return;
         }
         main.Enabled = false; remove.Enabled = false; Cursor = Cursors.WaitCursor;
         try
         {
             string note = Tend3r.Install(desktop.Checked, feedOverride, pilot);
-            status.Text = "Installed. " + note;
-            main.Text = "Open Tend3r"; done = true;
+            status.Text = "Installed. Tend3r is opening: sign in to Claude with your Valence account if asked. " + note;
+            try { Tend3r.Open(Tend3r.CachedFeed().Apps[0].Id); } catch { }
+            main.Text = "Close"; done = true;
             remove.Visible = false; desktop.Enabled = false;
         }
         catch (Exception ex) { Tend3r.Log("install failed: " + ex); status.Text = "Install failed: " + ex.Message; }
