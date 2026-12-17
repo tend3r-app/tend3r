@@ -56,7 +56,7 @@ if ($sent -eq 0) { 'Nothing changed.' } else { "Done: $sent file(s) -> https://g
 # A new launcher version also needs the download link refreshed (a GitHub release holding Tend3r-Setup.exe).
 if (-not $WhatIf) {
   $v = ([IO.File]::ReadAllText("$root\apps.json") | ConvertFrom-Json).launcher.version
-  & $gh release view "v$v" --repo $repo *> $null
+  $ErrorActionPreference = 'Continue'; & $gh release view "v$v" --repo $repo 2>&1 | Out-Null; $ErrorActionPreference = 'Stop'
   if ($LASTEXITCODE -ne 0) {
     & $gh release create "v$v" "$root\Tend3r-Setup.exe" --repo $repo --title "Tend3r Suite $v" --notes $Message --latest
     if ($LASTEXITCODE -ne 0) { throw 'Download link not refreshed: gh release create failed' }
