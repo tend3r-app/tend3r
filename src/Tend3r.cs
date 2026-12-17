@@ -29,7 +29,7 @@ using Microsoft.Win32;
 static class Tend3r
 {
     public const string Name = "Tend3r";
-    public const string Version = "2.4.0";
+    public const string Version = "2.5.0";
     public const string DefaultFeed = "https://raw.githubusercontent.com/OWNER/tend3r/main/apps.json";
     const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tend3r";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -259,6 +259,7 @@ static class Tend3r
     // Opens the next app that is not yet in Claude desktop. Returns its name, or "" when none is left.
     public static string OpenNextForInstall()
     {
+        RepairClaudeIcons();   // an app installed since the last press gets its own icon now
         var missing = MissingInClaude();
         if (missing.Count == 0) return "";
         var app = missing[0];
@@ -314,9 +315,53 @@ static class Tend3r
         sc.Save();
     }
 
+    // Claude desktop sometimes keeps a generic picture for an installed app instead of the app's own icon.
+    // For the Tend3r apps only, put Tend3r's icon in that one file (after saving the original to Tend3r's own folder).
+    static string IconBackupDir { get { return Path.Combine(Dir, "claude-icon-backup"); } }
+    static void FixClaudeIcons(Feed feed, Dictionary<string, string> claude)
+    {
+        try
+        {
+            string iconsDir = Path.Combine(ClaudeDir, "artifact-apps", "icons");
+            if (!Directory.Exists(iconsDir)) return;
+            foreach (var a in feed.Apps)
+            {
+                string inst;
+                if (!claude.TryGetValue(a.Uuid, out inst)) continue;
+                if (inst.Length == 0 || inst.Any(c => !char.IsLetterOrDigit(c))) continue;   // only a plain id becomes part of a path
+                string target = Path.Combine(iconsDir, inst + ".ico"), ours = IconPath(a);
+                if (!File.Exists(target) || !File.Exists(ours)) continue;
+                var want = File.ReadAllBytes(ours);
+                if (Sha(File.ReadAllBytes(target)) == Sha(want)) continue;
+                Directory.CreateDirectory(IconBackupDir);
+                string bak = Path.Combine(IconBackupDir, inst + ".ico");
+                if (!File.Exists(bak)) File.Copy(target, bak);
+                File.WriteAllBytes(target, want);
+                Log("set the " + a.Name + " icon in Claude desktop");
+            }
+        }
+        catch (Exception ex) { Log("could not set Claude desktop icons: " + ex.Message); }
+    }
+    public static void RepairClaudeIcons() { try { FixClaudeIcons(CachedFeed(), ClaudeInstalls()); } catch { } }
+    static void RestoreClaudeIcons()
+    {
+        try
+        {
+            string iconsDir = Path.Combine(ClaudeDir, "artifact-apps", "icons");
+            if (!Directory.Exists(IconBackupDir) || !Directory.Exists(iconsDir)) return;
+            foreach (var f in Directory.GetFiles(IconBackupDir, "*.ico"))
+            {
+                string t = Path.Combine(iconsDir, Path.GetFileName(f));
+                if (File.Exists(t)) File.Copy(f, t, true);
+            }
+        }
+        catch { }
+    }
+
     static void ApplyShortcuts(Feed feed, bool desktopIcons)
     {
         var claude = ClaudeInstalls();
+        FixClaudeIcons(feed, claude);
         var oldLines = File.Exists(Manifest) ? File.ReadAllLines(Manifest).ToList() : new List<string>();
         var oldRebrand = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var l in oldLines.Where(x => x.StartsWith("REBRAND|"))) { var p = l.Split('|'); if (p.Length == 3) oldRebrand[p[1]] = p[2]; }
@@ -556,6 +601,7 @@ static class Tend3r
 
     public static void Uninstall()
     {
+        RestoreClaudeIcons();
         RemoveAllShortcuts();
         try { if (Directory.Exists(StartDir)) Directory.Delete(StartDir, true); } catch { }
         try { using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) if (k != null) k.DeleteValue(Name, false); } catch { }
@@ -754,6 +800,7 @@ class SetupForm : Form
     }
     void ShowGuidedStatus(string opened)
     {
+        Tend3r.RepairClaudeIcons();
         int left = Tend3r.MissingInClaude().Count;
         if (opened == "" || left == 0)
         {
