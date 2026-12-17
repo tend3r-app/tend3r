@@ -60,8 +60,8 @@
                  }
              ],
     "launcher":  {
-                     "version":  "2.3.0",
+                     "version":  "2.4.0",
                      "url":  "launcher/Tend3r.exe",
-                     "sha256":  "362ce7cb8434a013b2acb0253f97b82b41c26a52199b36e5ca0ed9a20752f44b"
+                     "sha256":  "67196bdce658998e96069bf7aecf43e7db5bf060f92c9ea1b909bbdfcd239691"
                  }
 }
