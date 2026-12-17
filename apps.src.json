@@ -1,6 +1,6 @@
 {
-    "version":  3,
-    "whatsNew":  "Tend3r Suite 2.0: one installer and one release for everyone",
+    "version":  4,
+    "whatsNew":  "",
     "apps":  [
                  {
                      "id":  "tend3r",
